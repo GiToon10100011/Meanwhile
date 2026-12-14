@@ -1,0 +1,59 @@
+# Phase 0-B: cmux surface 전환 검증 결과 (진행 중)
+
+실험일: 2026-12-14 · 접근 방식: B (같은 pane에 surface=탭을 추가하고 선택만 바꾼다)
+
+근거 표기: ✅ 실제로 실행해 확인 · ⚠️ 부분 확인 또는 조건부 · ❓ 아직 검증 못 함
+
+## 1. 1단계: 대역(stand-in) 프로세스로 cmux 전환 동작 확인
+
+실제 Claude 대신 `poc/fake-session.js`(1초마다 tick을 찍는 세션 대역)와 `poc/typing-stub.js`(자기 alt screen을 쓰는 타자 화면 대역)를 썼다. 전환 동작과 보존 여부를 비용 없이 먼저 보기 위해서다. 이 결과만으로 "Claude 세션이 보존된다"고 말할 수는 없고, 2단계에서 실제 Claude로 같은 항목을 다시 확인한다.
+
+### 격리
+
+- 테스트는 전용 workspace `meanwhile-poc`(`--focus false`로 생성)에서만 했다. 사용자의 실제 세션 workspace는 건드리지 않았다.
+- 테스트 로그와 작업 디렉터리는 저장소 밖 scratchpad(`POC_LOG_DIR`)에 두었다.
+- cmux.json, ghostty config, 단축키는 수정하지 않았다.
+
+### 구성
+
+- A = 세션 surface (`fake-session.js`), B = 같은 pane의 두 번째 탭 (`typing-stub.js`, `--focus false`로 추가)
+- 전환은 `cmux focus-panel --panel <surface> --workspace <workspace>`, 비교는 `cmux read-screen --scrollback`, 상태는 `cmux debug-terminals`와 `cmux tree`
+
+### 결과
+
+| # | 항목 | 결과 | 근거 |
+|---|---|---|---|
+| 1 | 새 workspace / 새 탭을 포커스 없이 생성 | ✅ | `new-workspace --focus false`, `new-surface --focus false` 뒤에도 사용자가 선택한 workspace가 바뀌지 않았다 |
+| 2 | 숨은 탭에서 명령이 시작됨 | ✅ | B를 선택하지 않은 채 만들었는데 스텁이 시작되어 pid 파일과 화면 출력이 생겼다 |
+| 3 | 가려진 세션 프로세스 유지 | ✅ | A가 B 뒤에 가려진 뒤 37초 이상 동안 프로세스가 살아 있었고, 프로세스가 직접 쓴 `ticks.log`는 1~77까지 빠짐이 없었다 (이후 115까지도 계속 증가) |
+| 4 | 가려진 세션의 화면 상태 보존 | ✅ (상태 기준) | `read-screen --scrollback` 비교에서 히스토리 30줄이 전후 동일하고, 보낸 문자열(`DRAFT-keep-me`)이 남아 있고, 숨은 동안의 tick이 화면에 이어진다. 처음 본 "tick 29→31 빠짐"은 읽기 오류였다. 대역에는 입력 상자가 없어 tty 에코가 tick 30 줄 앞에 붙었고(`DRAFT-keep-metick 0030`) 내 `^tick` 필터가 그 줄을 놓친 것이다. 프로세스가 직접 쓴 `ticks.log`에는 빠짐이 없다 |
+| 5 | 런타임 유지 | ✅ | A의 `debug-terminals`가 `runtime=1 portal=live#1 teardown=nil`, `hidden=1 selected=0`이다 |
+| 6 | 타자 화면의 키 입력이 세션으로 새지 않음 | ⚠️ | `send --surface B "hello-typing"`이 B에만 들어가고 A에는 0건이다. 단 대상 surface를 직접 지정한 전송이라 키보드 포커스 라우팅은 증명하지 못한다 |
+| 7 | 타자 프로그램 `kill -9` | ✅ | 스텁이 죽은 뒤에도 A의 프로세스는 살아 있고 tick이 이어졌으며, 초안과 히스토리가 그대로다 |
+| 8 | 타자 탭을 닫으면 세션이 다시 선택됨 | ✅ | `close-surface B` 뒤 A가 자동으로 `selected=1 focused=1`이 되었고 사용자 화면은 이동하지 않았다 |
+
+### 발견한 문제와 한계
+
+1. **`focus-panel`은 숨은 workspace의 surface에 쓰면 그 workspace까지 선택한다.** 사용자가 다른 workspace를 보고 있을 때 호출하면 사용자 화면이 테스트 workspace로 이동했다. 실행 직후 확인에서는 반영 전이라 이동을 놓쳤고, 몇 초 뒤에야 `selected`가 바뀐 것이 보여서 `select-workspace`로 원래 workspace로 되돌렸다. 즉 선택 상태는 비동기로 갱신되므로 호출 직후 확인은 믿을 수 없다. 사용자가 이미 그 workspace를 보고 있는 실제 사용 상황에서는 문제가 아니지만, 자동화 실험에서는 사용자 화면을 옮긴다.
+2. **타자 프로그램이 비정상 종료하면 자동으로 세션으로 돌아오지 않는다.** B 탭이 셸 프롬프트로 남고 선택도 B에 머문다. 세션 A는 무사하지만 사용자가 직접 탭을 바꾸거나 B를 닫아야 한다. 복구 설계가 필요하다 (예: 명령을 `node stub; cmux focus-panel ...`처럼 감싸 종료 뒤 항상 세션으로 돌아오게 한다).
+3. **이 단계는 숨은 workspace에서 한 실험이라 두 가지가 겹쳐 있다.** A는 "같은 pane의 다른 탭에 가려짐"과 "workspace 자체가 보이지 않음"이 동시에 적용됐다. 사용자가 workspace를 보고 있는 상태에서 탭만 바꾸는 실제 사용 흐름은 아직 시험하지 않았다.
+4. **대역 프로세스다.** 실제 Claude의 렌더링(Ink 기반 inline 출력), 입력 상자, 크기 변경(SIGWINCH) 반응은 확인하지 못했다.
+5. ❓ 키보드 포커스: 전환 뒤 키 입력이 어느 surface로 가는지는 `send`가 아니라 실제 키 입력으로 확인해야 한다.
+6. ❓ 육안 확인: 복귀했을 때 화면이 시각적으로 깨지지 않는지는 사람이 봐야 한다.
+
+## 2. 다음 단계
+
+- 실제 Claude를 테스트 workspace의 세션 surface로 띄워 같은 항목을 반복한다 (입력 초안, 스크롤, 실행 중인 명령).
+- 사용자가 `meanwhile-poc` workspace를 보고 있는 상태에서 탭 전환, 키보드 포커스, 시각적 복원을 확인한다.
+
+## 3. 재현 방법 (요약)
+
+```bash
+S=<scratch dir>; WS=$(cmux new-workspace --name meanwhile-poc --cwd "$S" --focus false \
+  --command "POC_LOG_DIR=$S node poc/fake-session.js")          # A: 세션 대역
+cmux new-surface --pane <pane of A> --workspace <ws> --focus false \
+  --command "POC_LOG_DIR=$S MEANWHILE_RETURN_SURFACE=<A> MEANWHILE_RETURN_WORKSPACE=<ws> node poc/typing-stub.js"  # B
+cmux read-screen --surface <A> --scrollback > before.txt         # 전환 전
+cmux focus-panel --panel <B> --workspace <ws>                    # 전환 (사용자가 그 workspace를 보고 있을 때만)
+cmux read-screen --surface <A> --scrollback > after.txt          # 비교
+```
