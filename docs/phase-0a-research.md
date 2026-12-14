@@ -11,7 +11,7 @@
 | OS | macOS 26.6.2 (25G83), arm64, zsh |
 | 현재 터미널 | cmux 0.65.2 (build 113), Ghostty 기반 (`TERM_PROGRAM=ghostty`, 1.3.2) |
 | 설치된 터미널 | cmux.app, iTerm.app 3.7.6 (macOS Terminal.app은 이번에 점검 안 함) |
-| 멀티플렉서 | **tmux 없음** (Homebrew 7.0.21은 있음), GNU screen `/usr/bin/screen` 있음, zellij 없음 |
+| 멀티플렉서 | tmux 3.8a (`/opt/homebrew/bin/tmux`, 조사 도중 사용자가 설치), GNU screen `/usr/bin/screen` 있음, zellij 없음 |
 | 런타임 | node v22.23.4, python 3.11, cargo 있음 / go 없음 |
 | Claude Code | 2.1.332. cmux 래퍼가 `--settings ~/.cmuxterm/claude-settings/*.json`로 실행하고 `cmux hooks claude spool-forwarder`가 상주 |
 | 이 세션 | workspace `Meanwhile`, pane 1개 / surface 1개. claude 프로세스가 해당 TTY의 foreground 프로세스 그룹 (PGID = TPGID) |
@@ -24,7 +24,7 @@
 ### A. tmux
 
 - 📄 tmux는 session > window > pane 구조이고 각 pane이 자체 pseudo terminal을 가진다. `select-window`, `last-window`, `display-popup`(분할 없이 겹쳐 띄우기), `attach-session`이 있다.
-- ✅ tmux는 이 머신에 없다. 쓰려면 `brew install tmux`가 필요해서 환경 변경에 해당한다 (승인 필요). cmux 내장 `cmux local-tmux`도 시스템 tmux를 요구한다 (`Error: local-tmux requires tmux`).
+- ✅ 조사 시작 시점에는 tmux가 이 머신에 없었고, 이때 `cmux local-tmux`는 `Error: local-tmux requires tmux`로 실패했다. 이후 사용자가 tmux 3.8a를 설치했고, 설치 뒤에는 `cmux local-tmux list`가 정상 동작한다 (세션 0개, cmux 전용 소켓 `~/.cmux/local-tmux/server.sock` 사용, 기본 tmux 서버는 없음).
 - 📄 **이미 실행 중인 프로세스를 tmux로 옮기는 도구(reptyr)는 macOS에서 동작하지 않는다.** /proc이 없고 ptrace가 제한적이다 (검색 요약 기준, 원문 미열람: https://utkarsh.bearblog.dev/a-macos-port-of-reptyr/). 따라서 지금 돌고 있는 Claude는 tmux로 이주 불가. 재시작이 필요하고 이는 요구사항("재실행하지 않는다")에 어긋난다.
 - 📄 Claude Code 문서: tmux 3.6 이하는 synchronized output 미지원이라 깜빡임이 늘 수 있고, fullscreen 렌더러는 iTerm2 `tmux -CC`와 호환되지 않으며, 마우스 캡처 때문에 tmux 복사 모드가 안 먹는다.
 - 🧠 cmux 래퍼/hook은 `CMUX_SURFACE_ID` 등 환경변수에 의존한다. tmux 서버가 오래된 환경을 들고 있으면 알림/상태 매핑이 어긋날 수 있다 ❓.
@@ -60,7 +60,7 @@
 | 이미 실행 중인 Claude 유지 | ❌ 이주 불가 (재시작 필요) | ✅ 가능성 높음 (기존 PTY를 건드리지 않음) | ❌ 같은 TTY 공유 불가 |
 | 새 세션부터 | ✅ | ✅ | △ PTY 프록시 직접 구현 |
 | 분할 없이 화면 교체 | ✅ window / popup | ✅ 같은 pane의 탭 | 해당 없음 |
-| 추가 설치 | tmux (brew) | 없음 | 없음 |
+| 추가 설치 | tmux (3.8a 설치됨) | 없음 | 없음 |
 | 터미널 호환 | cmux / iTerm2 / Terminal | cmux 전용 | 이론상 전부 |
 | Claude 사용 경험 변화 | 있음 (스크롤, 깜빡임, 마우스) | 없음 | 큼 |
 | 구현 난이도 | 낮음~중간 | 낮음 | 매우 높음 |
@@ -102,7 +102,7 @@ PoC는 **B**로 진행한다. 이유: 이미 실행 중인 Claude를 보존할 �
 3. 프로그램 방식 탭 선택 API (`focus-panel` / `surface.focus`)
 4. 프로젝트 로컬 `.cmux/cmux.json` 단축키 격리 가능 여부
 5. 현재 Claude 렌더러 모드 (`/tui`)
-6. tmux 경로 실동작 (tmux 설치 승인 후)
+6. tmux 경로 실동작 (tmux 3.8a 설치됨. 3.6 이하에서 문제였던 synchronized output 관련 주의사항이 3.8a에서도 남는지는 미확인)
 
 ## 7. 출처
 
