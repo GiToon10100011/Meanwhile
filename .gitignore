@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+.env
+.env.*
+*.log
+*.bak
+dist/
+target/
+__pycache__/
+.venv/
+.claude/settings.local.json
