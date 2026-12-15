@@ -9,7 +9,7 @@
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 0-A | 기술 조사 ([phase-0a-research.md](phase-0a-research.md)) | 완료 |
-| 0-B | cmux 탭 전환 프로토타입과 검증 ([phase-0b-results.md](phase-0b-results.md)) | 자동 검증과 사용자 수동 확인 완료, 테스트 환경 정리 대기 |
+| 0-B | cmux 탭 전환 프로토타입과 검증 ([phase-0b-results.md](phase-0b-results.md)) | 완료 (자동 검증, 사용자 수동 확인, 테스트 환경 정리) |
 | 0-C | 확장성 검토 (iTerm2, Terminal.app, tmux, 자동 감지, 단축키) | 아래 "후속 단계"로 합침 (사용자 결정, 2026-12-14). Phase 0은 cmux 검증으로 마치고 최종 보고로 넘어간다 |
 
 ## 후속 단계 (번호 미정)

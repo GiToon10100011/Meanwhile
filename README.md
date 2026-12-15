@@ -10,4 +10,4 @@ Phase 0 — 화면 전환 기술 검증 (PoC). 타자연습 기능은 아직 없
 
 - [docs/roadmap.md](docs/roadmap.md): 단계별 범위와 상태 (멀티 터미널 지원은 후속 단계)
 - [docs/phase-0a-research.md](docs/phase-0a-research.md): Phase 0-A 기술 조사 결과
-- [docs/phase-0b-results.md](docs/phase-0b-results.md): Phase 0-B 검증 결과 (진행 중)
+- [docs/phase-0b-results.md](docs/phase-0b-results.md): Phase 0-B 검증 결과
